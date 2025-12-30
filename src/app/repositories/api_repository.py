@@ -112,6 +112,9 @@ class ApiRepository:
 
             error_message = response.json().get("error")
             print(f"Erro no envio de dados coletados: {error_message}")
+            
+            if response.status_code == 400:
+                raise ValueError("CONFIG_MISMATCH")
 
         except requests.RequestException as e:
             print(f"Erro de conexão durante o envio de dados coletados: {str(e)}")

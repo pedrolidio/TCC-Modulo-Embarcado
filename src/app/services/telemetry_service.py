@@ -11,37 +11,40 @@ class TelemetryService:
         self.api = ApiRepository()
         self.obd = OBDProvider()
         self.gps = GPSProvider()
+        self.active_commands = {}
+        self.include_gps = False
+        self.interval = 5
+
+    def _apply_configuration(self, driving_config: dict):
+        sensors_list = driving_config.get('sensors', [])
+        self.interval = driving_config.get('sample_interval', 5)
+        self.include_gps = driving_config.get('include_gps', False)
+
+        self.active_commands = {}
+        for sensor_key in sensors_list:
+            command = get_command_by_key(sensor_key)
+            if command:
+                self.active_commands[sensor_key] = command
+            else:
+                print(f"Aviso: Sensor '{sensor_key}' não mapeado.")
+
+        if not self.active_commands and not self.include_gps:
+            raise Exception("Erro: Nenhum sensor válido na nova configuração.")
 
     def start_telemetry_loop(self, driving_config: dict, token: str):
         print(f"\nIniciando coleta...")
-        
+
         self.api.set_token(token)
 
-        sensors_list = driving_config.get('sensors', [])
-        interval = driving_config.get('sample_interval', 2)
-        include_gps = driving_config.get('include_gps')
-
-        active_commands = {}
-        
-        for sensor_key in sensors_list:
-            command = get_command_by_key(sensor_key)
-
-            if command:
-                active_commands[sensor_key] = command
-
-            else:
-                print(f"Aviso: Sensor '{sensor_key}' não mapeado no sistema embarcado.")
-
-        if not active_commands and not include_gps:
-            raise Exception("Erro: Nenhum sensor selecionado para coleta de dados.")
+        self._apply_configuration(driving_config)
 
         try:
             while True:
                 start_time = time.time()
                 
-                payload = self._collect_data(active_commands)
+                payload = self._collect_data(self.active_commands)
                
-                if include_gps:
+                if self.include_gps:
                     latitude, longitude = self.gps.get_location()
 
                     payload['latitude'] = latitude
@@ -53,16 +56,24 @@ class TelemetryService:
 
                     print(f"\n[Dados Coletados]: {json.dumps(payload, default=str)}")
                     
-                    sent = self.api.send_sensors_data(payload)
-                    if sent:
-                        print("[Dados Enviados]")
+                    try:
+                        sent = self.api.send_sensors_data(payload)
+                        if sent:
+                            print("[Dados Enviados]")
+
+                    except ValueError as e:
+                        if str(e) == "CONFIG_MISMATCH":
+                            print("Buscando atualização de configuração no servidor...")
+                            new_config = self.api.get_driving_configuration()
+                            self._apply_configuration(new_config)
+                            print("Configuração atualizada com sucesso. Retomando coleta.")
                 
                 elapsed = time.time() - start_time
-                sleep_time = max(0, interval - elapsed)
+                sleep_time = max(0, self.interval - elapsed)
                 time.sleep(sleep_time)
 
         except KeyboardInterrupt:
-            print("\nTelemetria interrompida pelo usuário.")
+            print("\nColeta de dados interrompida pelo usuário.")
 
     def _collect_data(self, commands_map: dict):
         reading = {}
