@@ -1,0 +1,66 @@
+import obd
+from src.config.env import config
+
+class OBDProvider:
+    def __init__(self):
+        self.connection = None
+        self.port = config.obd.port
+
+    def connect(self):
+        if self.connection and self.connection.is_connected():
+            return self.connection
+        
+        try:
+            print("Iniciando conexão com interface OBD...")
+
+            if self.port:
+                self.connection = obd.OBD(self.port)
+
+            else:
+                self.connection = obd.OBD()
+
+            if self.connection.is_connected():
+                return self.connection
+
+        except Exception as e:
+            print(f"Erro de conexão à interface OBD: {e}")
+        
+        return None
+
+    def get_vin(self):
+        connection = self.connect()
+
+        if not connection: 
+            return None
+        
+        cmd = obd.commands.VIN
+        response = connection.query(cmd)
+
+        if not response.is_null():
+            return str(response.value).replace(" ", "").replace("\t", "").strip()
+
+        return None
+
+    def get_supported_commands(self):
+        connection = self.connect()
+
+        if not connection:
+            raise Exception("Erro: Não há conexão com dispositivo OBD ativa!")
+
+        return [cmd.name for cmd in connection.supported_commands]
+
+    def query(self, command):
+        connection = self.connect()
+
+        if not connection:
+            return None
+
+        response = connection.query(command)
+
+        if response.is_null():
+            return None
+
+        if hasattr(response.value, 'magnitude'):
+            return response.value.magnitude
+
+        return response.value
