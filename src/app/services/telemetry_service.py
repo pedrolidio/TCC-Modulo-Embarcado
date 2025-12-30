@@ -2,6 +2,7 @@ import time
 import json
 from datetime import datetime, timezone
 from src.app.repositories.api_repository import ApiRepository
+from src.app.repositories.local_storage import LocalStorageRepository
 from src.app.providers.obd_provider import OBDProvider
 from src.app.providers.gps_provider import GPSProvider
 from src.app.utils.mappings import get_command_by_key, get_fallback_value
@@ -9,6 +10,7 @@ from src.app.utils.mappings import get_command_by_key, get_fallback_value
 class TelemetryService:
     def __init__(self):
         self.api = ApiRepository()
+        self.storage = LocalStorageRepository()
         self.obd = OBDProvider()
         self.gps = GPSProvider()
         self.active_commands = {}
@@ -53,6 +55,7 @@ class TelemetryService:
                 if payload:
                     now = datetime.now(timezone.utc)
                     payload['timestamp'] = now.strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
+                    self.storage.save_telemetry_data(payload)
 
                     print(f"\n[Dados Coletados]: {json.dumps(payload, default=str)}")
                     

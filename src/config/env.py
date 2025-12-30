@@ -33,6 +33,7 @@ class GpsConfig:
 class StorageConfig:
     def __init__(self):
         self.credentials_file = get_env_var("CREDENTIALS_FILE", "vehicle_credentials.json")
+        self.telemetry_log_file = get_env_var("TELEMETRY_LOG_FILE", "telemetry_data.jsonl")
 
 class Config:
     def __init__(self):
