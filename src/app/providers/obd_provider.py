@@ -37,7 +37,13 @@ class OBDProvider:
         response = connection.query(cmd)
 
         if not response.is_null():
-            return str(response.value).replace(" ", "").replace("\t", "").strip()
+            value = response.value
+
+            if isinstance(value, (bytearray, bytes)):
+                vin_decoded = value.decode('ascii', errors='ignore')
+                return vin_decoded.replace(" ", "").strip()
+
+            return str(value).replace(" ", "").replace("\t", "").strip()
 
         return None
 
