@@ -66,7 +66,12 @@ class OBDProvider:
         if response.is_null():
             return None
 
-        if hasattr(response.value, 'magnitude'):
-            return response.value.magnitude
+        value = response.value
 
-        return response.value
+        if command == obd.commands.GET_DTC and isinstance(value, list):
+            return [dtc[0] if isinstance(dtc, (list, tuple)) else str(dtc) for dtc in value]
+
+        if hasattr(value, 'magnitude'):
+            return value.magnitude
+
+        return value
