@@ -37,14 +37,38 @@ class TelemetryService:
         print(f"\nIniciando coleta...")
 
         self.api.set_token(token)
-
         self._apply_configuration(driving_config)
+
+        consecutive_failures = 0
+        MAX_FAILURES = 3
 
         try:
             while True:
                 start_time = time.time()
                 
                 payload = self._collect_data(self.active_commands)
+
+                if payload:
+                    non_ecu_keys = ['battery_voltage'] # É lido diretamente pelo adaptador, sem precisar da conexão com ECU
+
+                    is_valid_ecu_read = any(
+                        payload[k] is not None and payload[k] != get_fallback_value(k) 
+                        for k in payload.keys() if k not in non_ecu_keys
+                    )
+
+                    if not is_valid_ecu_read:
+                        consecutive_failures += 1
+                        print(f"[{time.strftime('%H:%M:%S')}] Aviso: Conexão com ECU falhou ({consecutive_failures}/{MAX_FAILURES})")
+
+                        if consecutive_failures >= MAX_FAILURES:
+                            print("Instabilidade detectada na ignição ou ECU. Reiniciando conexão com interface OBD...")
+                            self.obd.disconnect()
+                            time.sleep(2)
+                            consecutive_failures = 0
+                        
+                        continue
+                
+                consecutive_failures = 0
                
                 if self.include_gps:
                     latitude, longitude = self.gps.get_location()
