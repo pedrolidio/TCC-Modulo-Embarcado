@@ -26,6 +26,16 @@ class OBDProvider:
             print(f"Erro de conexão à interface OBD: {e}")
         
         return None
+    
+    def disconnect(self):
+        if self.connection:
+            try:
+                print("Encerrando conexão com interface OBD...")
+                self.connection.close()
+            except Exception as e:
+                print(f"Erro ao fechar conexão com interface OBD: {e}")
+            finally:
+                self.connection = None
 
     def get_vin(self):
         connection = self.connect()
